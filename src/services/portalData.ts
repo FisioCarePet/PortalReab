@@ -1,8 +1,6 @@
 /**
  * Camada de dados do Portal de Gestao Fisio Care Pet.
  *
- * Substitui os dados fixos (INITIAL_*) e o localStorage.
- *
  * Regra central: a consulta ja sai estreitada pelo perfil. A franquia pede
  * um documento so; o atendimento, o seu. Se alguem adulterar o perfil no
  * navegador, o firestore.rules recusa a leitura e a consulta volta vazia.
@@ -39,6 +37,17 @@ function num(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+/**
+ * Unidade inativa — fechada, ou que nunca chegou a operar — continua no
+ * banco para nao perder historico, mas nao aparece em lugar nenhum do
+ * portal. Campo ausente conta como ativa, para nao sumir com documento
+ * antigo.
+ */
+function unidadeEstaAtiva(d: QueryDocumentSnapshot<DocumentData>): boolean {
+  const a = d.data().ativa;
+  return a === undefined || a === null || a === true;
+}
+
 function mapUnidade(d: QueryDocumentSnapshot<DocumentData>): UnitRecord {
   const x = d.data();
   return {
@@ -46,7 +55,7 @@ function mapUnidade(d: QueryDocumentSnapshot<DocumentData>): UnitRecord {
     name: x.name ?? d.id,
     cityState: x.cityState ?? '',
     region: x.region ?? 'Grande SP',
-    type: x.type === 'franquia' ? 'franquia' : 'propria',
+    type: x.type === 'propria' ? 'propria' : 'franquia',
     metaMensal: num(x.metaMensal),
     faturamentoRealizado: num(x.faturamentoRealizado),
     forecastFechamento: num(x.forecastFechamento),
@@ -66,7 +75,7 @@ function mapUnidade(d: QueryDocumentSnapshot<DocumentData>): UnitRecord {
 }
 
 /**
- * Unidades visiveis para o perfil.
+ * Unidades visiveis para o perfil, ja sem as inativas.
  * admin e gestor: a rede. franquia: a sua. atendimento: nenhuma.
  */
 export async function carregarUnidades(
@@ -78,14 +87,16 @@ export async function carregarUnidades(
     if (!perfil.unitId) return [];
     const snap = await getDoc(doc(db, 'unidades', perfil.unitId));
     if (!snap.exists()) return [];
-    return [mapUnidade(snap as QueryDocumentSnapshot<DocumentData>)];
+    const d = snap as QueryDocumentSnapshot<DocumentData>;
+    if (!unidadeEstaAtiva(d)) return [];
+    return [mapUnidade(d)];
   }
 
   const snap = await getDocs(query(collection(db, 'unidades'), orderBy('name')));
-  return snap.docs.map(mapUnidade);
+  return snap.docs.filter(unidadeEstaAtiva).map(mapUnidade);
 }
 
-/** Acompanha as unidades em tempo real, com o mesmo escopo acima. */
+/** Acompanha as unidades em tempo real, com o mesmo escopo e o mesmo filtro. */
 export function observarUnidades(
   perfil: UserAccessRecord,
   aoMudar: (unidades: UnitRecord[]) => void,
@@ -101,14 +112,17 @@ export function observarUnidades(
       return () => {};
     }
     return onSnapshot(doc(db, 'unidades', perfil.unitId), (snap) => {
-      aoMudar(
-        snap.exists() ? [mapUnidade(snap as QueryDocumentSnapshot<DocumentData>)] : [],
-      );
+      if (!snap.exists()) {
+        aoMudar([]);
+        return;
+      }
+      const d = snap as QueryDocumentSnapshot<DocumentData>;
+      aoMudar(unidadeEstaAtiva(d) ? [mapUnidade(d)] : []);
     });
   }
 
   return onSnapshot(query(collection(db, 'unidades'), orderBy('name')), (snap) => {
-    aoMudar(snap.docs.map(mapUnidade));
+    aoMudar(snap.docs.filter(unidadeEstaAtiva).map(mapUnidade));
   });
 }
 
