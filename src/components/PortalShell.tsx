@@ -29,6 +29,10 @@ interface NavItem {
   roles: PortalRole[];
 }
 
+/**
+ * Telas por perfil. Espelha o firestore.rules — nao substitui.
+ * Esconder um item aqui e conforto; quem recusa o dado e o servidor.
+ */
 const NAV_ITEMS: NavItem[] = [
   {
     id: 'resumo',
@@ -81,10 +85,8 @@ interface PortalShellProps {
   activeUser: UserAccessRecord;
   scopedUnit?: UnitRecord;
   periodMeta: PortalPeriodMeta;
-  demoUsers: UserAccessRecord[];
   onNavigate: (route: PortalRoute) => void;
-  onSwitchUser: (userId: string) => void;
-  onOpenLogin: () => void;
+  onSair: () => void;
   children: ReactNode;
 }
 
@@ -98,10 +100,8 @@ export function PortalShell({
   activeUser,
   scopedUnit,
   periodMeta,
-  demoUsers,
   onNavigate,
-  onSwitchUser,
-  onOpenLogin,
+  onSair,
   children,
 }: PortalShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -169,41 +169,19 @@ export function PortalShell({
         })}
       </nav>
 
-      {/* Troca rápida de perfil para demonstração */}
-      <div className="p-4 border-t border-white/15 bg-[#0C331B] space-y-3 shrink-0">
-        <div>
-          <label
-            htmlFor="sidebar-profile-switch"
-            className="block text-[11px] font-bold text-white/75 mb-1.5"
-          >
-            Trocar perfil (demonstração)
-          </label>
-          <select
-            id="sidebar-profile-switch"
-            value={activeUser.id}
-            onChange={(e) => onSwitchUser(e.target.value)}
-            className="w-full bg-[#114525] border border-white/25 rounded px-2.5 py-2 text-xs text-white focus:border-[#FF980E] focus:outline-none min-h-[38px]"
-          >
-            {demoUsers
-              .filter((u) => u.active)
-              .map((u) => (
-                <option key={u.id} value={u.id} className="bg-[#114525] text-white">
-                  {ROLE_METAS[u.role].shortLabel} — {u.name}
-                </option>
-              ))}
-          </select>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-xs text-white/75">
+      {/* Rodapé da barra: quem está logado e a saída. */}
+      <div className="p-4 border-t border-white/15 bg-[#0C331B] shrink-0">
+        <div className="flex items-center justify-between gap-2 text-xs text-white/75">
           <div className="min-w-0">
             <div className="font-bold text-white truncate">{activeUser.name}</div>
             <div className="text-[11px] text-white/65 truncate">{roleMeta.label}</div>
+            <div className="text-[11px] text-white/50 truncate">{activeUser.email}</div>
           </div>
           <button
             type="button"
-            onClick={onOpenLogin}
+            onClick={onSair}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold text-white/90 hover:text-white hover:bg-white/10 whitespace-nowrap shrink-0 transition-colors"
-            title="Abrir tela de login único"
+            title="Encerrar a sessão"
           >
             <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Sair</span>
@@ -215,12 +193,12 @@ export function PortalShell({
 
   return (
     <div className="min-h-screen flex bg-[#F4F6F3] text-[#142419]">
-      {/* Desktop Sidebar */}
+      {/* Barra lateral no desktop */}
       <aside className="hidden lg:block lg:w-[252px] lg:shrink-0 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30">
         {renderSidebarBody()}
       </aside>
 
-      {/* Mobile Slide-out Drawer */}
+      {/* Gaveta no celular */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
@@ -234,9 +212,7 @@ export function PortalShell({
         </div>
       )}
 
-      {/* Main workspace column */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-[252px]">
-        {/* Mobile compact top bar (56px <= 15% of 667px viewport) */}
         <header className="sticky top-0 z-20 lg:h-16 h-14 bg-[#114525] lg:bg-white border-b border-white/10 lg:border-[#D5DDD5] px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -261,31 +237,23 @@ export function PortalShell({
             </div>
           </div>
 
-          {/* Right zone: clean unboxed role label + quick switch button on mobile/desktop */}
           <div className="flex items-center gap-3 shrink-0">
             <div className="hidden sm:flex items-center gap-2 text-xs text-[#E4EDE6] lg:text-[#4B5D51] whitespace-nowrap">
               <span className="font-bold text-white lg:text-[#114525]">{roleMeta.label}</span>
               <span aria-hidden="true">·</span>
               <span>{activeUser.email}</span>
             </div>
-            <select
-              aria-label="Trocar perfil rapidamente"
-              value={activeUser.id}
-              onChange={(e) => onSwitchUser(e.target.value)}
-              className="lg:hidden bg-[#0C331B] border border-white/25 rounded px-2 py-1.5 text-xs text-white max-w-[140px] truncate"
+            <button
+              type="button"
+              onClick={onSair}
+              className="lg:hidden inline-flex items-center justify-center p-2 rounded text-white hover:bg-white/10 min-h-[40px] min-w-[40px]"
+              aria-label="Sair do portal"
             >
-              {demoUsers
-                .filter((u) => u.active)
-                .map((u) => (
-                  <option key={u.id} value={u.id} className="bg-[#114525] text-white">
-                    {ROLE_METAS[u.role].shortLabel}: {u.name}
-                  </option>
-                ))}
-            </select>
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
         </header>
 
-        {/* Sub-header context strip on mobile only (static, not sticky!) */}
         <div className="lg:hidden px-4 pt-3 pb-1 flex items-baseline justify-between gap-2 border-b border-[#D5DDD5]/60 bg-[#F4F6F3]">
           <h1 className="font-display font-bold text-lg text-[#114525] truncate">
             {currentNavLabel}
@@ -295,12 +263,10 @@ export function PortalShell({
           </span>
         </div>
 
-        {/* Content Viewport */}
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-5 sm:py-6 min-w-0">
           {children}
         </main>
 
-        {/* Quiet footer — no telemetry, strictly operational reference */}
         <footer className="border-t border-[#D5DDD5] px-4 sm:px-6 py-3.5 text-xs text-[#4B5D51] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 bg-white/60">
           <span>
             Portal de Gestão Fisio Care Pet · Dados gerenciais consolidados (sem dados pessoais de tutores ou pacientes)
