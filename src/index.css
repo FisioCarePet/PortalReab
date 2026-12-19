@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fc-dark: #114525;
+  --color-fc-primary: #37691A;
+  --color-fc-orange: #FF980E;
+  --color-fc-orange-ink: #A35700;
+  --color-fc-canvas: #F4F6F3;
+  --color-fc-surface: #FFFFFF;
+  --color-fc-subtle: #EAEFEA;
+  --color-fc-border: #D5DDD5;
+  --color-fc-ink: #142419;
+  --color-fc-muted: #4B5D51;
+  --font-display: "Phudu", system-ui, sans-serif;
+  --font-sans: "Carlito", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-fc-canvas);
+    color: var(--color-fc-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-color: #FF980E;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #FF980E;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars for dense operational tables */
+.fc-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.fc-scroll::-webkit-scrollbar-track {
+  background: #EAEFEA;
+}
+
+.fc-scroll::-webkit-scrollbar-thumb {
+  background: #B6C4B8;
+  border-radius: 4px;
+}
+
+.fc-scroll::-webkit-scrollbar-thumb:hover {
+  background: #7C9280;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Portal de Gestão — Fisio Care Pet",
+  "description": "Aplicação interna de gestão operacional e acompanhamento de metas da rede Fisio Care Pet (75 unidades próprias e franquias).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
