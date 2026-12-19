@@ -1,0 +1,85 @@
+rules_version = '2';
+
+// Portal de Gestao Fisio Care Pet
+// Isolamento por perfil aplicado NO SERVIDOR.
+// O cliente nunca recebe dado que o perfil nao pode ver.
+//
+// Esta e a copia versionada. A versao em vigor esta publicada no console
+// do Firebase, projeto portal-fisiocarepet (conta marketing@).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function temPerfil() {
+      return logado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfil().active == true;
+    }
+
+    function papel() {
+      return perfil().role;
+    }
+
+    function ehAdmin() {
+      return temPerfil() && papel() == 'admin';
+    }
+
+    function ehGestor() {
+      return temPerfil() && papel() == 'gestor';
+    }
+
+    function veRedeInteira() {
+      return ehAdmin() || ehGestor();
+    }
+
+    match /usuarios/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || veRedeInteira());
+      allow create, update, delete: if ehAdmin();
+    }
+
+    match /unidades/{unitId} {
+      allow read: if veRedeInteira()
+        || (temPerfil() && papel() == 'franquia' && perfil().unitId == unitId);
+      allow create, update, delete: if ehAdmin();
+    }
+
+    match /atendentes/{attendantId} {
+      allow read: if veRedeInteira()
+        || (temPerfil() && papel() == 'atendimento' && perfil().attendantId == attendantId);
+      allow create, update, delete: if ehAdmin();
+    }
+
+    match /midia/{docId} {
+      allow read: if veRedeInteira();
+      allow write: if false;
+    }
+
+    match /vacancia/{docId} {
+      allow read: if veRedeInteira()
+        || (temPerfil() && papel() == 'franquia' && resource.data.unitId == perfil().unitId);
+      allow write: if false;
+    }
+
+    match /periodo/{docId} {
+      allow read: if temPerfil();
+      allow write: if ehAdmin();
+    }
+
+    match /premiacao/{docId} {
+      allow read: if veRedeInteira();
+      allow write: if ehAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
