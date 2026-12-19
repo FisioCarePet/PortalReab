@@ -1,46 +1,61 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight } from 'lucide-react';
-import type { UserAccessRecord } from '@/src/types/portal';
-import { ROLE_METAS } from '@/src/services/dataSource';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { BrandMark } from '@/src/components/BrandMark';
+import { entrar, enviarRedefinicaoDeSenha, ErroDeAcesso } from '@/src/services/auth';
 
 interface LoginViewProps {
-  users: UserAccessRecord[];
-  onLoginUser: (userId: string) => void;
+  /** Chamado quando a sessao e aberta com sucesso. */
+  onEntrou: () => void;
 }
 
-export function LoginView({ users, onLoginUser }: LoginViewProps) {
-  const [selectedUserId, setSelectedUserId] = useState(
-    users.find((u) => u.role === 'gestor')?.id ?? users[0]?.id ?? '',
-  );
-  const [emailInput, setEmailInput] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+export function LoginView({ onEntrou }: LoginViewProps) {
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(false);
 
-  const activeUsers = users.filter((u) => u.active);
-
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-    if (emailInput.trim()) {
-      const found = activeUsers.find(
-        (u) => u.email.toLowerCase() === emailInput.trim().toLowerCase(),
-      );
-      if (!found) {
-        setErrorMsg('E-mail não encontrado ou inativo. Selecione um dos perfis de demonstração ao lado.');
-        return;
-      }
-      onLoginUser(found.id);
+    setErro(null);
+    setAviso(null);
+
+    if (!email.trim() || !senha) {
+      setErro('Informe e-mail e senha.');
       return;
     }
-    if (selectedUserId) {
-      onLoginUser(selectedUserId);
+
+    setCarregando(true);
+    try {
+      await entrar(email, senha);
+      onEntrou();
+    } catch (err) {
+      setErro(
+        err instanceof ErroDeAcesso
+          ? err.message
+          : 'Nao foi possivel entrar. Tente novamente.',
+      );
+    } finally {
+      setCarregando(false);
     }
+  };
+
+  const handleEsqueciSenha = async () => {
+    setErro(null);
+    if (!email.trim()) {
+      setErro('Escreva seu e-mail acima para receber o link de redefinicao.');
+      return;
+    }
+    await enviarRedefinicaoDeSenha(email);
+    setAviso(
+      'Se este e-mail tiver acesso ao portal, o link de redefinicao chega em instantes.',
+    );
   };
 
   return (
     <div className="min-h-screen bg-[#114525] flex flex-col justify-center px-4 py-10">
       <div className="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 bg-white rounded-xl overflow-hidden shadow-2xl border border-white/10">
-        {/* Left brand panel */}
+        {/* Painel da marca */}
         <div className="md:col-span-5 bg-[#0C331B] text-white p-7 sm:p-8 flex flex-col justify-between gap-8">
           <div>
             <BrandMark inverted />
@@ -48,14 +63,17 @@ export function LoginView({ users, onLoginUser }: LoginViewProps) {
               Portal de Gestão da Rede
             </h1>
             <p className="text-sm text-white/80 mt-3 leading-relaxed">
-              Login único com redirecionamento automático para a tela inicial de cada perfil operacional.
+              Cada perfil entra direto na sua tela e enxerga apenas o que lhe
+              compete.
             </p>
           </div>
 
           <dl className="space-y-2.5 pt-5 border-t border-white/15 text-xs">
             <div className="flex justify-between gap-2">
               <dt className="text-white/65">Unidades na rede</dt>
-              <dd className="font-bold text-white tabular-nums">75 (próprias e franquias)</dd>
+              <dd className="font-bold text-white tabular-nums">
+                75 (próprias e franquias)
+              </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-white/65">Dados pessoais de clientes</dt>
@@ -64,85 +82,98 @@ export function LoginView({ users, onLoginUser }: LoginViewProps) {
           </dl>
         </div>
 
-        {/* Right login form */}
+        {/* Formulário */}
         <div className="md:col-span-7 p-7 sm:p-9 flex flex-col justify-center">
           <h2 className="font-display font-bold text-2xl text-[#114525]">
             Entrar no portal
           </h2>
           <p className="text-xs text-[#4B5D51] mt-1">
-            Escolha um dos 4 perfis de demonstração ou informe seu e-mail corporativo cadastrado.
+            Use o e-mail cadastrado pelo administrador da rede.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-5">
             <div>
-              <label htmlFor="login-email" className="block text-xs font-bold text-[#114525] mb-1">
-                E-mail corporativo (opcional na demonstração)
+              <label
+                htmlFor="login-email"
+                className="block text-xs font-bold text-[#114525] mb-1"
+              >
+                E-mail
               </label>
               <input
                 id="login-email"
                 type="email"
-                value={emailInput}
+                autoComplete="username"
+                value={email}
                 onChange={(e) => {
-                  setEmailInput(e.target.value);
-                  setErrorMsg(null);
+                  setEmail(e.target.value);
+                  setErro(null);
                 }}
-                placeholder="ex.: marketing@fisiocarepet.com.br"
-                className="w-full px-3 py-2.5 border border-[#C7D1C8] rounded text-sm text-[#142419] min-h-[42px]"
+                className="w-full px-3 py-2.5 border border-[#C7D1C8] rounded text-sm text-[#142419] min-h-[42px] focus:border-[#FF980E] focus:outline-none"
               />
-              {errorMsg && (
-                <p className="text-xs text-[#991B1B] mt-1">{errorMsg}</p>
-              )}
             </div>
 
-            <div className="space-y-2">
-              <span className="block text-xs font-bold text-[#114525]">
-                Ou selecione um perfil de acesso:
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {(['admin', 'gestor', 'franquia', 'atendimento'] as const)
-                  .map((r) => activeUsers.find((u) => u.role === r))
-                  .filter((u): u is UserAccessRecord => Boolean(u))
-                  .map((u) => {
-                  const meta = ROLE_METAS[u.role];
-                  const selected = selectedUserId === u.id && !emailInput.trim();
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        setEmailInput('');
-                        setSelectedUserId(u.id);
-                        setErrorMsg(null);
-                      }}
-                      className={`text-left p-3 border rounded-lg transition-colors ${
-                        selected
-                          ? 'border-[#37691A] bg-[#F1F6F1]'
-                          : 'border-[#D5DDD5] bg-white hover:bg-[#F8FAF8]'
-                      }`}
-                    >
-                      <div className="text-xs font-bold text-[#114525]">
-                        {meta.label}
-                      </div>
-                      <div className="text-[11px] text-[#4B5D51] truncate mt-0.5">
-                        {u.name}
-                      </div>
-                      <div className="text-[11px] text-[#6B7E70] leading-snug mt-1">
-                        {meta.description}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+            <div>
+              <label
+                htmlFor="login-senha"
+                className="block text-xs font-bold text-[#114525] mb-1"
+              >
+                Senha
+              </label>
+              <input
+                id="login-senha"
+                type="password"
+                autoComplete="current-password"
+                value={senha}
+                onChange={(e) => {
+                  setSenha(e.target.value);
+                  setErro(null);
+                }}
+                className="w-full px-3 py-2.5 border border-[#C7D1C8] rounded text-sm text-[#142419] min-h-[42px] focus:border-[#FF980E] focus:outline-none"
+              />
             </div>
+
+            {erro && (
+              <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#DC2626]/25 rounded px-3 py-2">
+                {erro}
+              </p>
+            )}
+            {aviso && (
+              <p className="text-xs text-[#254E10] bg-[#F1F6F1] border border-[#37691A]/25 rounded px-3 py-2">
+                {aviso}
+              </p>
+            )}
 
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#FF980E] hover:bg-[#E58709] text-[#114525] font-bold text-sm rounded transition-colors min-h-[44px]"
+              disabled={carregando}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#FF980E] hover:bg-[#E58709] disabled:opacity-60 text-[#114525] font-bold text-sm rounded transition-colors min-h-[44px]"
             >
-              <span>Acessar portal</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              {carregando ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Entrando…</span>
+                </>
+              ) : (
+                <>
+                  <span>Acessar portal</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleEsqueciSenha}
+              className="w-full text-xs text-[#37691A] hover:text-[#114525] font-bold"
+            >
+              Esqueci minha senha
             </button>
           </form>
+
+          <p className="text-[11px] text-[#6B7E70] mt-6 leading-snug">
+            O acesso é individual. Se você não tem cadastro, procure o
+            administrador da rede.
+          </p>
         </div>
       </div>
     </div>
